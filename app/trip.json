@@ -1,0 +1,21 @@
+{
+    "city": {
+        "ккккккк": {
+            "activities": [
+                {
+                    "duration": 1,
+                    "latitude": 55.75847,
+                    "longitude": 37.607453,
+                    "name": "кккккк",
+                    "start_date": "2000.01.01",
+                    "start_time": "01:00",
+                    "type": "AllFix"
+                }
+            ],
+            "habitations": [
+            ]
+        }
+    },
+    "date": {
+    }
+}

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Яндекс Карты в Qt</title>
+    <meta charset="utf-8">
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <!-- Подключаем API -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=540a2abe-970c-42da-a75d-40e6ab0afe07&lang=ru_RU" type="text/javascript"></script>
+    <style>
+        /* Сброс стилей и шрифты */
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        /* --- ПАНЕЛЬ ПОИСКА --- */
+        #search-panel {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.85); /* Полупрозрачный белый */
+            backdrop-filter: blur(10px); /* Эффект размытия (стекло) */
+            -webkit-backdrop-filter: blur(10px);
+            padding: 8px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); /* Мягкая тень */
+            display: flex;
+            gap: 8px;
+            width: 90%;
+            max-width: 500px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        #addressInput {
+            flex-grow: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            outline: none;
+            color: #333;
+        }
+        #addressInput::placeholder {
+            color: #999;
+        }
+        #searchBtn {
+            padding: 12px 20px;
+            background-color: #FFD600; /* Желтый Яндекс */
+            color: #000;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+            transition: background-color 0.2s;
+        }
+        #searchBtn:hover {
+            background-color: #FFE033;
+        }
+        #searchBtn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        /* --- КАСТОМНЫЕ КНОПКИ УПРАВЛЕНИЯ (ЗУМ И ГЕО) --- */
+        .custom-controls {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .control-btn {
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 50%; /* Круглые кнопки */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 24px;
+            color: #333;
+            user-select: none;
+            transition: all 0.2s;
+        }
+        .control-btn:hover {
+            background: #fff;
+            transform: scale(1.05);
+        }
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        /* Иконка геолокации */
+        #geoBtn svg {
+            width: 24px;
+            height: 24px;
+            fill: #333;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Панель поиска -->
+    <div id="search-panel">
+        <input type="text" id="addressInput" placeholder="Поиск места или адреса...">
+        <button id="searchBtn">Найти</button>
+    </div>
+
+    <!-- Кастомные кнопки управления -->
+    <div class="custom-controls">
+        <div class="control-btn" id="zoomInBtn">+</div>
+        <div class="control-btn" id="zoomOutBtn">−</div>
+        <div class="control-btn" id="geoBtn" title="Мое местоположение">
+            <!-- SVG иконка прицела -->
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+        </div>
+    </div>
+
+    <!-- Контейнер карты -->
+    <div id="map"></div>
+
+<script type="text/javascript">
+    var myPlacemark;
+    var myMap;
+    var bridge = null; // <--- ДОБАВЛЕНО: переменная для связи с C++
+
+    // <--- ДОБАВЛЕНО: Инициализация связи с Qt
+    new QWebChannel(qt.webChannelTransport, function (channel) {
+        bridge = channel.objects.bridge;
+        console.log("Связь с C++ установлена!");
+    });
+
+    // Ссылка на современную SVG-иконку маркера
+    var modernIconUrl = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 24 24'><path fill='%23E53935' d='M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'/><circle cx='12' cy='9' r='2.5' fill='white'/></svg>";
+
+    ymaps.ready(init);
+
+    function init() {
+        // 1. Создаем карту БЕЗ стандартных элементов управления
+        myMap = new ymaps.Map("map", {
+            center: [55.753630, 37.620070], // Москва
+            zoom: 13,
+            controls: []
+        });
+
+        // 2. Подключаем кастомные кнопки зума
+        document.getElementById('zoomInBtn').onclick = function() {
+            myMap.setZoom(myMap.getZoom() + 1, { duration: 300 });
+        };
+        document.getElementById('zoomOutBtn').onclick = function() {
+            myMap.setZoom(myMap.getZoom() - 1, { duration: 300 });
+        };
+
+        // 3. Кнопка "Мое местоположение"
+        document.getElementById('geoBtn').onclick = function() {
+            locateUser();
+        };
+
+        // 4. Обработчик клика по карте (ИЗМЕНЕНО)
+        myMap.events.add('click', function (e) {
+            var coords = e.get('coords');
+
+            // Форматируем текст с координатами для отображения на метке
+            var coordText = 'Выбрано: ' + coords[0].toFixed(5) + ', ' + coords[1].toFixed(5);
+            setPlacemark(coords, coordText);
+
+            // ОТПРАВЛЯЕМ КООРДИНАТЫ В C++!
+            if (bridge) {
+                bridge.getCoords(coords[0], coords[1]);
+            } else {
+                console.log("Мост QWebChannel еще не готов");
+            }
+        });
+
+        // 5. Логика поиска
+        var searchBtn = document.getElementById('searchBtn');
+        var addressInput = document.getElementById('addressInput');
+
+        function searchAddress() {
+            var query = addressInput.value.trim();
+
+            if (query === "") {
+                alert("Пожалуйста, введите адрес или город.");
+                return;
+            }
+
+            // Блокируем кнопку и меняем текст, показывая, что идет поиск
+            searchBtn.innerText = "Поиск...";
+            searchBtn.disabled = true;
+
+            // Выполняем запрос к Геокодеру
+            ymaps.geocode(query, { results: 1 }).then(
+                // Успешный результат
+                function (res) {
+                    var firstGeoObject = res.geoObjects.get(0);
+
+                    if (firstGeoObject) {
+                        var coords = firstGeoObject.geometry.getCoordinates();
+                        var foundAddress = firstGeoObject.getAddressLine();
+
+                        // Плавный перелет
+                        myMap.setCenter(coords, 16, { duration: 500 });
+                        setPlacemark(coords, foundAddress);
+
+                        // Автоматически открываем балун с найденным адресом
+                        if (myPlacemark) {
+                            myPlacemark.balloon.open();
+                        }
+                    } else {
+                        alert("Ничего не найдено. Попробуйте уточнить запрос (например: 'Москва, ул. Тверская').");
+                    }
+
+                    // Возвращаем кнопку в исходное состояние
+                    searchBtn.innerText = "Найти";
+                    searchBtn.disabled = false;
+                },
+                // Обработка ОШИБКИ
+                function (err) {
+                    console.error("Ошибка геокодера:", err);
+                    alert("Ошибка поиска! Убедитесь, что в настройках вашего API-ключа в Кабинете разработчика Яндекса включен пункт 'Геокодер API'.");
+                    searchBtn.innerText = "Найти";
+                    searchBtn.disabled = false;
+                }
+            );
+        }
+
+        // Слушаем клик по кнопке
+        searchBtn.addEventListener('click', searchAddress);
+
+        // Слушаем нажатие Enter в поле ввода
+        addressInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchAddress();
+            }
+        });
+
+        // 6. Пытаемся определить геопозицию при старте
+        locateUser();
+    }
+
+    // Функция для геолокации
+    function locateUser() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    var lat = position.coords.latitude;
+                    var lon = position.coords.longitude;
+                    myMap.setCenter([lat, lon], 16, { duration: 500 });
+                },
+                function(error) {
+                    console.log("Геопозиция недоступна.");
+                },
+                { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+            );
+        }
+    }
+
+    // Функция установки современной метки
+    function setPlacemark(coords, contentText) {
+        if (!myPlacemark) {
+            myPlacemark = new ymaps.Placemark(coords, {
+                hintContent: contentText,
+                balloonContent: contentText
+            }, {
+                iconLayout: 'default#image',
+                iconImageHref: modernIconUrl,
+                iconImageSize: [36, 36],
+                iconImageOffset: [-18, -36],
+                draggable: true
+            });
+            myMap.geoObjects.add(myPlacemark);
+        } else {
+            myPlacemark.geometry.setCoordinates(coords);
+            myPlacemark.properties.set('hintContent', contentText);
+            myPlacemark.properties.set('balloonContent', contentText);
+        }
+    }
+    window.setMapCenter = function(lat, lon) {
+            // Проверяем, загрузилась ли карта
+            if (typeof myMap !== 'undefined' && myMap !== null) {
+                myMap.setCenter([lat, lon], 16, { duration: 500 });
+
+                // Опционально: можно сразу поставить метку в эту точку
+                setPlacemark([lat, lon], 'Перелет из C++');
+            }
+        };
+</script>
+</body>
+</html>
