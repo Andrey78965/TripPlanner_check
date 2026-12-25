@@ -212,14 +212,14 @@ QString uniqueFilePath(const QString &dir, const QString &baseName, const QStrin
 void MainWindow::start()
 {
 
-        if (trip.empty()) {
-            QMessageBox::warning(this, "Ошибка", "Добавь город");
-            return;
-        }
-        else {
-            QMessageBox::warning(this, "Ошибка", "Задай основные города и даты поездки");
-            return;
-        }
+    if (trip.empty()) {
+        QMessageBox::warning(this, "Ошибка", "Добавь город");
+        return;
+    }
+    if (!configSet) {
+        QMessageBox::warning(this, "Ошибка", "Задай основные города и даты поездки");
+        return;
+    }
 
     QVariantMap merged_map = trip;
 

@@ -63,7 +63,7 @@ Event::~Event()
 {
     delete ui;
 }
-
+int dur = 0;
 bool Event::validateForm()
 {
     bool isValid = true;
@@ -134,15 +134,6 @@ bool Event::validateForm()
                 isValid = false;
             }
         }
-        // else {
-        //     ui->endDate_error->setVisible(false);
-        //     if (w->date() > cp_tripDate[1]) {
-        //         w->setStyleSheet("border: 1px solid red;");
-        //         ui->endDate_error->setText("Дата вне периода поездки");
-        //             ui->endDate_error->setVisible(true);
-        //     }
-        // }
-
 
         else if (w->objectName() == "end_date") {
             ui->endDate_error->setVisible(false);
@@ -181,23 +172,27 @@ bool Event::validateForm()
 
         }
     }
-    if (inputDuration <= 1)
+    if (inputDuration < 1)
     {
-        ui->duration_error->setText("Длительность должна быть от 1 минуты");
+        ui->duration_error->setText("Длительность не может быть меньше 1 минуты");
         ui->duration_error->setVisible(true);
         isValid = false;
     }
-    else if (inputDuration > minutesDiff)
-    {
-        ui->duration_error->setText("Выделенного времени не хватит на мероприятие");
-        ui->duration_error->setVisible(true);
-        isValid = false;
+    else if (EditsOnForm & EventEdits::SecondTimeEdit) {
+        if (inputDuration > minutesDiff)
+        {
+            ui->duration_error->setText("Выделенного времени не хватит на мероприятие");
+            ui->duration_error->setVisible(true);
+            isValid = false;
+        }
     }
+    dur = inputDuration;
+
     return isValid;
 }
 
 
-// Функция для ДОБАВЛЕНИЯ нового события в словарь
+// Функция для ДОБАВЛЕНИЯ нового события в ИТОГОВЫЙ словарь
 void appendToCity(QVariantMap& trip, const QString& cityName, const QVariantMap& eventObj)
 {
     QVariantMap list_trip = trip["city"].toMap();
@@ -268,21 +263,20 @@ void Event::accept()
             double lat = latitude.toDouble();
             double longi = longitude.toDouble();
             QString jsCode = QString("setMapCenter(%1, %2);").arg(lat).arg(longi);
-            webMap->page()->runJavaScript(jsCode);\
+            ui->webMap->page()->runJavaScript(jsCode);\
             obj["latitude"] = lat;
             obj["longitude"] = longi;
 
         }
-        else obj[w->objectName()] = w->text();
+        else if (w->objectName() == "name") obj[w->objectName()] = w->text();
     }
     for (QComboBox *w : this->findChildren<QComboBox*>())
-        obj[w->objectName()] = w->currentText();
+        obj[w->objectName()] = QString::fromStdString(eventType[w->currentIndex()]);
     for (QTimeEdit *w : this->findChildren<QTimeEdit*>())
-        obj[w->objectName()] = w->time().toString("HH:mm");
+        if (w->isVisible()) obj[w->objectName()] = w->time().toString("HH:mm");
     for (QDateEdit *w : this->findChildren<QDateEdit*>())
-        obj[w->objectName()] = w->date().toString("yyyy.MM.dd");
-    for (QSpinBox *w : this->findChildren<QSpinBox*>())
-        obj[w->objectName()] = w->value();
+        if (w->isVisible()) obj[w->objectName()] = w->date().toString("yyyy.MM.dd");
+    obj["duration"] = dur;
 
     if (m_isEdit)
         replaceEventById(cp_trip, m_editId, obj);
@@ -308,6 +302,11 @@ void Event::loadEvent(const QVariantMap& data)
     ui->end_time->setTime(data["end_time"].toTime());
     ui->start_date->setDate(data["start_date"].toDate());
     ui->end_date->setDate(data["end_date"].toDate());
+    int dur_h = data["duration"].toInt()/60;
+    int dur_m = data["duration"].toInt()%60;
+    ui->duration_h->setValue(dur_h);
+    ui->duration_min->setValue(dur_m);
+
 }
 
 void Event::onComboBoxIndexChanged(int index)

@@ -25,6 +25,7 @@ public:
     City(QVariantMap &cities, QSet<QString> &cityList, QTabWidget *tabs,  QHash<QString,  QVBoxLayout*>& pages, QVector<Yandex_struct>& y_cities, QVector<Global_struct>& g_cities, QWidget *parent = 0);
     ~City();
 private:
+    bool isValidCity(const QString &name);
     void setupCityAutocomplete(QLineEdit *edit);
     QJsonArray m_cities;
     QSet<QString> &citiesSet;

@@ -55,7 +55,7 @@ private:
     QString cp_actCity;
     std::vector<QDate>& cp_tripDate;
     QVariantMap obj;
-    QWebEngineView *webMap;
+
     std::map<int, std::string> eventType = {
         {0, "AllFix"},
         {1, "DayFix"},

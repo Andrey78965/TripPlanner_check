@@ -29,12 +29,34 @@ City::~City()
 {
     delete ui;
 }
+QString cityPart(const QString &full)
+{
+    const int i = full.indexOf(" - ");
+    return (i < 0 ? full : full.left(i)).trimmed();
+}
+
+bool City::isValidCity(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+
+    QAbstractItemModel *model = ui->lineEdit->completer()->model();
+    for (int r = 0; r < model->rowCount(); ++r) {
+        const QString full = model->index(r, 0).data(Qt::EditRole).toString();
+        if (cityPart(full).compare(trimmed, Qt::CaseInsensitive) == 0) //регистр игнорируется
+            return true;
+    }
+    return false;
+}
 
 void City::accept()
 {
+
+
     QString text = lineEdit->text();
 
-    if (text.isEmpty()) {
+    if (!isValidCity(text)) {
         return;
     }
     else {
@@ -91,22 +113,7 @@ QVBoxLayout* City::getInnerlayOut()
 }
 
 void City::setupCityAutocomplete(QLineEdit *edit) {
-    // 1. Загружаем индекс городов из ресурсов
-    // QFile file(":/data/cities_index.json");
-    // if (!file.open(QIODevice::ReadOnly)) {
-    //     qWarning() << "Не удалось открыть файл:" << file.errorString();
-    //     return;
-    // }
 
-    // QJsonParseError err{};
-    // QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &err);
-    // if (err.error != QJsonParseError::NoError || !doc.isArray()) {
-    //     qWarning() << "Ошибка JSON:" << err.errorString();
-    //     return;
-    // }
-
-    // m_cities = doc.array();
-    // //qDebug() << "Загружено городов:" << m_cities.size();
     static const QStringList kTopCities = {
         "Москва", "Санкт-Петербург", "Новосибирск", "Екатеринбург", "Казань",
         "Нижний Новгород", "Челябинск", "Красноярск", "Самара", "Уфа",

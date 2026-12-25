@@ -13,6 +13,7 @@ CONFIG += c++17
 SOURCES += \
     choose_date.cpp \
     city.cpp \
+    citycontrol.cpp \
     cityrepository.cpp \
     event.cpp \
     main.cpp \
@@ -24,6 +25,7 @@ SOURCES += \
 HEADERS += \
     choose_date.h \
     city.h \
+    citycontrol.h \
     cityrepository.h \
     event.h \
     mainwindow.h \
